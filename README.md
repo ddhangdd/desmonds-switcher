@@ -18,6 +18,12 @@ This is a personal build of [AltTab 11.11.0](https://github.com/lwouis/alt-tab-m
 
 The filter clears each time the switcher closes or changes shortcuts. It respects your window exclusions and can expand a shortcut that normally shows one window per app.
 
+### Customize the filter shortcut
+
+The filter key defaults to **A**, but you can rebind it to **any key or shortcut you prefer** (or clear it completely) under **Settings → Controls → Shortcuts when active… → Filter by selected app**. The switcher header hint updates automatically to reflect your chosen key:
+
+![Settings → Controls → Shortcuts when active with the Filter by selected app shortcut highlighted](docs/settings-filter-shortcut.png)
+
 ## Search windows
 
 You can filter open windows by typing any part of an **application name** or **window title**, with live match highlighting and relevance ranking:

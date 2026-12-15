@@ -38,7 +38,7 @@ class PreferencesEvents {
         ControlsTab.initializePreferencesDependentState()
         TrackpadEvents.toggle(Preferences.nextWindowGesture != .disabled)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            LoginItem.applyCurrentPreference()
+            LoginItem.applyCurrentPreference(userInitiated: false)
         }
     }
 
@@ -46,7 +46,7 @@ class PreferencesEvents {
         if !initialized {
             if key == "startAtLogin" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    LoginItem.applyCurrentPreference()
+                    LoginItem.applyCurrentPreference(userInitiated: true)
                 }
             }
             return
@@ -55,7 +55,7 @@ class PreferencesEvents {
         switch key {
         case "menubarIcon", "menubarIconShown": applyMenubarPreferencesIfReady()
         case "nextWindowGesture": TrackpadEvents.toggle(Preferences.nextWindowGesture != .disabled)
-        case "startAtLogin": LoginItem.applyCurrentPreference()
+        case "startAtLogin": LoginItem.applyCurrentPreference(userInitiated: true)
         case let k where preferencesRequiringUiReset.contains(k): App.resetPreferencesDependentComponents()
         case let k where isOverrideKey(k) || isPerShortcutGroupingKey(k): App.resetPreferencesDependentComponents()
         default: break

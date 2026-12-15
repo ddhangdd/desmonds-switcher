@@ -52,7 +52,11 @@ class TilesView {
         guard let session = SwitcherSession.current, Windows.toggleAppFilter(session) else { return }
         stopKeyRepeatTimers()
         CursorEvents.resetDeadzone()
-        App.refreshFilteredGrid(session)
+        if session.gridIsPresented {
+            App.refreshFilteredGrid(session)
+        } else {
+            App.revealDelayedPanelIfPending(for: session)
+        }
     }
 
     static func startSearchSession(_ startInSearchMode: Bool) {
@@ -704,6 +708,7 @@ class TilesView {
     static func clearNeedsLayout() {
         var views = [NSView]()
         if let contentView { views.append(contentView as NSView) }
+        views.append(appFilterHeader)
         views.append(noWindowLabel)
         if let scrollView {
             views.append(scrollView)

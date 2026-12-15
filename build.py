@@ -3,7 +3,14 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
-import os, plistlib, shutil, subprocess, sys
+import argparse, os, plistlib, shutil, subprocess, sys
+
+parser = argparse.ArgumentParser(description='Build Desmond’s Switcher with Apple Command Line Tools.')
+parser.add_argument('--quick', action='store_true', help='Unoptimized fast development build (-Onone)')
+parser.add_argument('--test', action='store_true', help='Run --self-test against the built binary')
+parser.add_argument('--sign', default=os.environ.get('DESMOND_SIGN_IDENTITY', '-'),
+                    help='Code-signing identity name or SHA-1 (defaults to DESMOND_SIGN_IDENTITY or "-" for ad hoc)')
+args = parser.parse_args()
 
 os.chdir(Path(__file__).resolve().parent)
 run = subprocess.check_call
@@ -13,7 +20,8 @@ target = 'arm64-apple-macosx14.0'
 sr = Path('vendor/ShortcutRecorder/Sources/ShortcutRecorder')
 sdk = Path(subprocess.check_output(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], text=True).strip())
 private_frameworks = sdk/'System/Library/PrivateFrameworks'
-quick = '--quick' in sys.argv
+quick = args.quick
+sign_identity = args.sign or '-'
 dest = Path('build')/(name+'.app')
 if dest.exists():
     raise SystemExit('Move the previous build out of build/ before rebuilding.')
@@ -73,9 +81,10 @@ with TemporaryDirectory(dir='build') as tmp:
          '-I',sr/'include','-F',private_frameworks,'-framework','SkyLight','-framework','Carbon',
          '-framework','AppKit','-framework','ScreenCaptureKit','-Xlinker','-dead_strip',
          *swift,*objects,'-o',binary])
-    run(['codesign','--force','--sign','-','--timestamp=none',app])
+    print('Signing with', 'ad hoc (-)' if sign_identity == '-' else sign_identity, flush=True)
+    run(['codesign','--force','--sign',sign_identity,'--timestamp=none',app])
     run(['codesign','--verify','--strict','--deep',app])
-    if '--test' in sys.argv:
+    if args.test:
         run([binary,'--self-test'])
     app.rename(dest)
     print('Built',dest)

@@ -1108,3 +1108,21 @@
 
 /* No comment provided by engineer. */
 "Your settings reset every time AltTab restarts." = "Your settings reset every time AltTab restarts.";
+
+/* Toggle a temporary filter in the switcher */
+"Filter by selected app" = "Filter by selected app";
+
+/* Selected-app filter header fallback */
+"Selected app" = "Selected app";
+
+/* Selected-app filter singular window count */
+"1 window" = "1 window";
+
+/* Selected-app filter plural window count */
+"%d windows" = "%d windows";
+
+/* Selected-app filter accessibility label */
+"Filtered to %@, %@" = "Filtered to %1$@, %2$@";
+
+/* Selected-app filter clear hint */
+"Show all apps" = "Show all apps";

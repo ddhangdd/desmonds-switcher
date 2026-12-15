@@ -45,7 +45,7 @@ python3 build.py --test
 
 The script compiles the vendored ShortcutRecorder code and the app, packages the resources, applies a local signature and verifies it. The result is `build/Desmond’s Switcher.app`. Move a previous build out of that folder before rebuilding. A different signature may require granting macOS permissions again. No developer account, download or activation is part of this build.
 
-For a fast unoptimized build, add `--quick`. To repeat the checks against a finished app, run the following from the source directory.
+For a fast unoptimized build, add `--quick`. To sign with a persistent local Code Signing certificate from your Keychain instead of ad hoc signing, pass `--sign "<identity>"` or set `DESMOND_SIGN_IDENTITY`. To repeat the checks against a finished app, run the following from the source directory.
 
 ```sh
 "build/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher" --self-test

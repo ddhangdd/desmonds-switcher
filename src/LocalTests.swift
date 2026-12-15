@@ -74,7 +74,86 @@ enum LocalTests {
         active.contentView?.layoutSubtreeIfNeeded()
         check(!active.isVisible && ControlsTab.shortcutControls["filterAppShortcut"] != nil &&
               ControlsTab.conflictLabel("filterAppShortcut") == "Filter by selected app", "Filter shortcut editor and conflict label")
+        let aboutView = AboutTab.makeContentView()
+        let aboutWindow = AboutWindow()
+        check(aboutView.fittingSize.width > 0 && !aboutWindow.isVisible, "About tab default view and About window load offscreen")
+        check(Preferences.defaultValues["updatePolicy"] == nil && Preferences.defaultValues["crashPolicy"] == nil, "Unused updater and crash policies are absent")
+        testLoginItemGuard()
+        testAppFilterHeaderFormatting()
+        testPreShowFilterChord()
         testAppFilter()
+    }
+
+    private static func testLoginItemGuard() {
+        let home = "/Users/tester"
+        let installed = "/Applications/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher"
+        let userInstalled = "\(home)/Applications/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher"
+        let devBuild = "\(home)/work/DesmondSwitcher/build/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher"
+        check(!LoginItem.shouldModifyExistingLaunchAgent(currentExecutable: devBuild, existingProgram: installed,
+                                                         existingProgramExists: true, userInitiated: false, homeDirectory: home),
+              "Dev launch preserves existing valid login item")
+        check(LoginItem.shouldModifyExistingLaunchAgent(currentExecutable: installed, existingProgram: "/Applications/Desmond.app/Contents/MacOS/Desmond",
+                                                        existingProgramExists: true, userInitiated: false, homeDirectory: home)
+              && LoginItem.shouldModifyExistingLaunchAgent(currentExecutable: userInstalled, existingProgram: installed,
+                                                           existingProgramExists: true, userInitiated: false, homeDirectory: home),
+              "Installed app updates login item path")
+        check(LoginItem.shouldModifyExistingLaunchAgent(currentExecutable: devBuild, existingProgram: installed,
+                                                        existingProgramExists: false, userInitiated: false, homeDirectory: home),
+              "Missing login item target is replaced")
+        check(LoginItem.shouldModifyExistingLaunchAgent(currentExecutable: devBuild, existingProgram: installed,
+                                                        existingProgramExists: true, userInitiated: true, homeDirectory: home),
+              "Explicit user toggle updates login item")
+    }
+
+    private static func testAppFilterHeaderFormatting() {
+        let holdOption = Shortcut(code: .none, modifierFlags: [.option], characters: nil, charactersIgnoringModifiers: nil)
+        let bareA = Shortcut(code: .ansiA, modifierFlags: [], characters: "a", charactersIgnoringModifiers: "a")
+        let optionA = Shortcut(code: .ansiA, modifierFlags: [.option], characters: "å", charactersIgnoringModifiers: "a")
+        let shiftA = Shortcut(code: .ansiA, modifierFlags: [.shift], characters: "A", charactersIgnoringModifiers: "a")
+        let commandA = Shortcut(code: .ansiA, modifierFlags: [.command], characters: "a", charactersIgnoringModifiers: "a")
+        let space = Shortcut(code: .space, modifierFlags: [], characters: " ", charactersIgnoringModifiers: " ")
+        let escape = Shortcut(code: .escape, modifierFlags: [], characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}")
+        let returnKey = Shortcut(code: .return, modifierFlags: [], characters: "\r", charactersIgnoringModifiers: "\r")
+        check(AppFilterHeader.shortcutLabel(for: bareA, hold: holdOption, isSearchEditing: false) == "A"
+              && AppFilterHeader.shortcutLabel(for: bareA, hold: holdOption, isSearchEditing: true) == "⌥A",
+              "Filter header adds hold modifier in search mode for bare letter")
+        check(AppFilterHeader.shortcutLabel(for: optionA, hold: holdOption, isSearchEditing: false) == "⌥A"
+              && AppFilterHeader.shortcutLabel(for: optionA, hold: holdOption, isSearchEditing: true) == "⌥A",
+              "Filter header deduplicates hold modifier")
+        check(AppFilterHeader.shortcutLabel(for: shiftA, hold: holdOption, isSearchEditing: true) == "⌥⇧A",
+              "Filter header unions shift and hold modifiers in canonical order")
+        check(AppFilterHeader.shortcutLabel(for: commandA, hold: holdOption, isSearchEditing: true) == "⌘A",
+              "Filter header does not prepend hold modifier to Command shortcuts")
+        check(AppFilterHeader.shortcutLabel(for: space, hold: holdOption, isSearchEditing: false) == "Space"
+              && AppFilterHeader.shortcutLabel(for: space, hold: holdOption, isSearchEditing: true) == "⌥Space"
+              && AppFilterHeader.shortcutLabel(for: escape, hold: holdOption, isSearchEditing: true) == "⎋"
+              && AppFilterHeader.shortcutLabel(for: returnKey, hold: holdOption, isSearchEditing: true) == "↩"
+              && AppFilterHeader.shortcutLabel(for: nil, hold: holdOption, isSearchEditing: false) == "",
+              "Filter header formats non-letter keys and empty bindings cleanly")
+    }
+
+    private static func testPreShowFilterChord() {
+        let codeA = Preferences.shortcutFromKeyEquivalent("A")!.carbonKeyCode
+        let codeS = Preferences.shortcutFromKeyEquivalent("S")!.carbonKeyCode
+        KeyboardEvents.armPreShowFilterChord(for: 0)
+        check(KeyboardEvents.matchesPreShowFilterChord(keyCode: codeA, modifiers: [.option])
+              && KeyboardEvents.matchesPreShowFilterChord(keyCode: codeA, modifiers: [.option, .capsLock])
+              && !KeyboardEvents.matchesPreShowFilterChord(keyCode: codeA, modifiers: [])
+              && !KeyboardEvents.matchesPreShowFilterChord(keyCode: codeS, modifiers: [.option]),
+              "Pre-show filter chord matches Option-A with or without Caps Lock and ignores bare A")
+        KeyboardEvents.clearPreShowFilterChord()
+        check(!KeyboardEvents.matchesPreShowFilterChord(keyCode: codeA, modifiers: [.option]),
+              "Clearing pre-show filter chord stops interception")
+        let customShortcuts: [String: ATShortcut] = [
+            "holdShortcut": ATShortcut(Shortcut(code: .none, modifierFlags: [.option], characters: nil, charactersIgnoringModifiers: nil), "holdShortcut", .global, .up, 0),
+            "filterAppShortcut": ATShortcut(Shortcut(code: .ansiA, modifierFlags: [.command], characters: "a", charactersIgnoringModifiers: "a"), "filterAppShortcut", .local, .down, nil),
+        ]
+        let cmdChord = KeyboardEvents.preShowFilterChord(for: 0, shortcuts: customShortcuts)
+        check(cmdChord != nil
+              && cmdChord!.matches(keyCode: codeA, modifiers: cocoaToCarbonFlags([.command]))
+              && cmdChord!.matches(keyCode: codeA, modifiers: cocoaToCarbonFlags([.command, .option]))
+              && !cmdChord!.matches(keyCode: codeA, modifiers: cocoaToCarbonFlags([.option])),
+              "Pre-show Command-modified filter chord accepts bare Command or Command+Hold")
     }
 
     /// Use our own process handle for the sample apps, with no foreign accessibility observers.
@@ -168,7 +247,9 @@ enum LocalTests {
         Windows.updateSearchQuery("Budget")
         Windows.updateSelectedWindow()
         TilesPanel.shared.updateContents(nil)
-        check(visible() == [second.id] && TilesView.appFilterHeader.frame.minY >= TilesView.searchField.frame.maxY,
+        let searchLabels = TilesView.appFilterHeader.subviews.compactMap { ($0 as? NSTextField)?.stringValue }
+        check(visible() == [second.id] && TilesView.appFilterHeader.frame.minY >= TilesView.searchField.frame.maxY
+              && searchLabels.contains("Microsoft Edge  ·  1 window") && searchLabels.contains("⌥A  Show all apps"),
               "Search only within Edge, with separate search and filter controls")
         Windows.updateSearchQuery("zzzzzz")
         Windows.updateSelectedWindow()

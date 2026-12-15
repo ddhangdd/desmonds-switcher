@@ -5,6 +5,7 @@ import ShortcutRecorder
 class KeyboardEvents {
     /// Keep invalidated ports retained until exit: a callback already in flight may still read them.
     static func stopForRecovery() {
+        clearPreShowFilterChord()
         if let eventTap { CFMachPortInvalidate(eventTap) }
         if let escapeEventTap { CFMachPortInvalidate(escapeEventTap) }
         if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor) }
@@ -37,6 +38,68 @@ class KeyboardEvents {
     /// `escapeEventTap` is enabled at all (see `updateEscapeAbsorptionTap`).
     static var anyShortcutUsesEscape = false
 
+    struct PreShowFilterChord: Equatable {
+        let keyCode: UInt32
+        let combinedModifiers: CarbonModifierFlags
+        let bareModifiers: CarbonModifierFlags?
+
+        func matches(keyCode: UInt32, modifiers: CarbonModifierFlags) -> Bool {
+            guard self.keyCode == keyCode else { return false }
+            let cleaned = modifiers.cleaned() & ~UInt32(alphaLock)
+            if cleaned == combinedModifiers { return true }
+            if let bareModifiers, cleaned == bareModifiers { return true }
+            return false
+        }
+    }
+
+    private static let preShowFilterLock = NSLock()
+    private static var activePreShowFilterChord: PreShowFilterChord?
+
+    static func preShowFilterChord(for shortcutIndex: Int, shortcuts: [String: ATShortcut] = ControlsTab.shortcuts) -> PreShowFilterChord? {
+        guard let filter = shortcuts["filterAppShortcut"]?.shortcut, filter.keyCode != .none else { return nil }
+        let filterMods = filter.carbonModifierFlags.cleaned() & ~UInt32(alphaLock)
+        let holdMods = (shortcuts[Preferences.indexToName("holdShortcut", shortcutIndex)]?.shortcut.carbonModifierFlags.cleaned() ?? 0) & ~UInt32(alphaLock)
+        let combinedMods = filterMods | holdMods
+        let allowsBare = holdMods == 0 || (filterMods & (UInt32(cmdKey) | UInt32(controlKey))) != 0
+        return PreShowFilterChord(keyCode: filter.carbonKeyCode,
+                                  combinedModifiers: combinedMods,
+                                  bareModifiers: allowsBare ? filterMods : nil)
+    }
+
+    static func armPreShowFilterChord(for shortcutIndex: Int) {
+        let chord = preShowFilterChord(for: shortcutIndex)
+        preShowFilterLock.lock()
+        activePreShowFilterChord = chord
+        preShowFilterLock.unlock()
+        if chord != nil {
+            enableEscapeAbsorptionForSession()
+        }
+    }
+
+    static func clearPreShowFilterChord() {
+        preShowFilterLock.lock()
+        let wasArmed = activePreShowFilterChord != nil
+        activePreShowFilterChord = nil
+        preShowFilterLock.unlock()
+        if wasArmed && !anyShortcutUsesEscape {
+            updateEscapeAbsorptionTap()
+        }
+    }
+
+    private static var hasPreShowFilterChord: Bool {
+        preShowFilterLock.lock()
+        defer { preShowFilterLock.unlock() }
+        return activePreShowFilterChord != nil
+    }
+
+    static func matchesPreShowFilterChord(keyCode: UInt32, modifiers: NSEvent.ModifierFlags) -> Bool {
+        preShowFilterLock.lock()
+        let chord = activePreShowFilterChord
+        preShowFilterLock.unlock()
+        guard let chord else { return false }
+        return chord.matches(keyCode: keyCode, modifiers: cocoaToCarbonFlags(modifiers))
+    }
+
     private static let inputEventHandler: CGEventTapCallBack = { _, type, cgEvent, _ in
         switch type {
         case .flagsChanged:
@@ -66,27 +129,37 @@ class KeyboardEvents {
     private static let escapeEventHandler: CGEventTapCallBack = { _, type, cgEvent, _ in
         switch type {
         case .keyDown:
-            // Issue #5585. Esc only — absorb when AltTab is using it and a shortcut binds it. cghid is
-            // the earliest tap point; absorbing here preempts macOS 26 Game Overlay's hook on `⌘⎋`.
-            if cgEvent.getIntegerValueField(.keyboardEventKeycode) != Int64(kVK_Escape) ||
-                !anyShortcutUsesEscape || !SwitcherSession.isActive {
-                return Unmanaged.passUnretained(cgEvent)
-            }
+            let keyCode = UInt32(cgEvent.getIntegerValueField(.keyboardEventKeycode))
             let modifiers = NSEvent.ModifierFlags(rawValue: UInt(cgEvent.flags.rawValue))
             let isARepeat = cgEvent.getIntegerValueField(.keyboardEventAutorepeat) != 0
             let timestamp = cgEvent.timestamp
-            if !isARepeat { ModifierReleaseLog.recordAbsorbedCommand(UInt32(kVK_Escape), modifiers, timestamp: timestamp) }
-            DispatchQueue.main.async {
-                handleKeyboardEvent(nil, nil, UInt32(kVK_Escape), modifiers, isARepeat, nil, timestamp: timestamp)
+            // Issue #5585. Esc — absorb when AltTab is using it and a shortcut binds it. cghid is
+            // the earliest tap point; absorbing here preempts macOS 26 Game Overlay's hook on `⌘⎋`.
+            if keyCode == UInt32(kVK_Escape) && anyShortcutUsesEscape && SwitcherSession.isActive {
+                if !isARepeat { ModifierReleaseLog.recordAbsorbedCommand(keyCode, modifiers, timestamp: timestamp) }
+                DispatchQueue.main.async {
+                    handleKeyboardEvent(nil, nil, keyCode, modifiers, isARepeat, nil, timestamp: timestamp)
+                }
+                return nil
             }
-            return nil
+            // During the brief pre-show display delay (before TilesPanel is key), absorb the app-filter
+            // chord so a fast ⌥Tab -> ⌥A sequence filters immediately instead of leaking to the front app.
+            if SwitcherSession.isActive && matchesPreShowFilterChord(keyCode: keyCode, modifiers: modifiers) {
+                if !isARepeat {
+                    DispatchQueue.main.async {
+                        handleKeyboardEvent(nil, nil, keyCode, modifiers, false, nil, timestamp: timestamp)
+                    }
+                }
+                return nil
+            }
+            return Unmanaged.passUnretained(cgEvent)
         case .tapDisabledByUserInput, .tapDisabledByTimeout:
             // Logged at INFO, and naming WHICH cause, because a dead keyboard tap is invisible from the
             // outside: the symptom is "Esc does nothing and the switcher is stuck", and nothing in the
             // log said a tap had died. `byTimeout` means our own callback was too slow — the main thread
             // was busy — and it is the one worth chasing; `byUserInput` is macOS being defensive.
             //
-            Logger.info { "\(type == .tapDisabledByTimeout ? "byTimeout" : "byUserInput") wantEscapeTap:\(anyShortcutUsesEscape && SwitcherSession.isActive)" }
+            Logger.info { "\(type == .tapDisabledByTimeout ? "byTimeout" : "byUserInput") wantEscapeTap:\((anyShortcutUsesEscape || hasPreShowFilterChord) && SwitcherSession.isActive)" }
             reEnableTapIfNeeded()
             return Unmanaged.passUnretained(cgEvent)
         default:
@@ -164,22 +237,23 @@ class KeyboardEvents {
 
     /// Querying the tap before enabling it costs a synchronous event-server round trip on the summon path.
     static func enableEscapeAbsorptionForSession() {
-        guard anyShortcutUsesEscape, let escapeEventTap else { return }
+        guard (anyShortcutUsesEscape || hasPreShowFilterChord), let escapeEventTap else { return }
         CGEvent.tapEnable(tap: escapeEventTap, enable: true)
     }
 
     /// Enables `escapeEventTap` only while it can do something useful: a switcher session is open AND
-    /// a shortcut binds Esc. Outside that window it stays disabled, so the active HID `.keyDown` tap is
-    /// never in the path during normal typing (#5766). Idempotent; safe from any thread; a no-op before
-    /// the tap exists (e.g. unit tests that set `SwitcherSession.current` directly).
+    /// either a shortcut binds Esc or the pre-show app-filter chord is armed. Outside that window it stays
+    /// disabled, so the active HID `.keyDown` tap is never in the path during normal typing (#5766).
+    /// Idempotent; safe from any thread; a no-op before the tap exists (e.g. unit tests that set
+    /// `SwitcherSession.current` directly).
     static func updateEscapeAbsorptionTap() {
         guard let escapeEventTap else { return }
-        let shouldEnable = anyShortcutUsesEscape && SwitcherSession.isActive
+        let shouldEnable = (anyShortcutUsesEscape || hasPreShowFilterChord) && SwitcherSession.isActive
         if CGEvent.tapIsEnabled(tap: escapeEventTap) != shouldEnable {
             CGEvent.tapEnable(tap: escapeEventTap, enable: shouldEnable)
             // Whether Esc can be heard while the switcher is up is the difference between "press Esc" and
             // "no way out", and it was not visible anywhere. Cheap: this fires twice per summon.
-            Logger.debug { "escape tap enabled:\(shouldEnable) usesEscape:\(anyShortcutUsesEscape) sessionActive:\(SwitcherSession.isActive)" }
+            Logger.debug { "escape tap enabled:\(shouldEnable) usesEscape:\(anyShortcutUsesEscape) preShowFilter:\(hasPreShowFilterChord) sessionActive:\(SwitcherSession.isActive)" }
         }
     }
 

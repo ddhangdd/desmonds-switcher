@@ -328,6 +328,7 @@ extension NSWindow {
     /// value first so AppKit never sees it. Returns whether a valid saved frame is present.
     @discardableResult
     func setFrameAutosaveNameSafely(_ name: NSWindow.FrameAutosaveName) -> Bool {
+        if LocalTests.running { return false }
         let key = "NSWindow Frame \(name)"
         let saved = UserDefaults.standard.string(forKey: key)
         let valid = saved.map { Self.isValidPersistedFrame($0) } ?? false

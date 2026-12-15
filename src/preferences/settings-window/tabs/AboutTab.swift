@@ -1,7 +1,7 @@
 import Cocoa
 
 class AboutTab {
-    static func makeContentView(_ fitToContent: Bool = true, _ showFeedbackButton: Bool = true, _ centerHero: Bool = false) -> NSView {
+    static func makeContentView(_ fitToContent: Bool = true, _ centerHero: Bool = false) -> NSView {
         let appIcon = LightImageView()
         appIcon.translatesAutoresizingMaskIntoConstraints = false
         let appIconSize = NSSize(width: 128, height: 128)
@@ -27,7 +27,7 @@ class AboutTab {
         if centerHero {
             grid.cell(atColumnIndex: 0, rowIndex: 0).xPlacement = .center
         }
-        let supportProjectCell = grid.cell(atColumnIndex: 0, rowIndex: showFeedbackButton ? 2 : 1)
+        let supportProjectCell = grid.cell(atColumnIndex: 0, rowIndex: 1)
         supportProjectCell.xPlacement = .center
         if fitToContent {
             grid.fit()
@@ -98,7 +98,7 @@ class AboutWindow: NSPanel {
         stack.alignment = .leading
         stack.spacing = 30
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let aboutView = AboutTab.makeContentView(false, false, true)
+        let aboutView = AboutTab.makeContentView(false, true)
         let columnWidth = frame.width - 2 * Self.contentPadding
         usageTextView = NSTextView.makeReadOnlyMarkdownView(columnWidth)
         let acknowledgmentsView = AcknowledgmentsTab.makeContentView(columnWidth: columnWidth, shouldFit: false, verticallyStacked: true)

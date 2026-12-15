@@ -374,3 +374,11 @@
 "Not now" = "Not now";
 "Search, extra shortcuts and App Icons are a one-time purchase away." = "Search, extra shortcuts and App Icons are a one-time purchase away.";
 "You've used AltTab %@ times over the last %d months." = "You've used Desmond’s Switcher %@ times over the last %d months.";
+
+/* Selected-app filter */
+"Filter by selected app" = "Filter by selected app";
+"Selected app" = "Selected app";
+"1 window" = "1 window";
+"%d windows" = "%d windows";
+"Filtered to %@, %@" = "Filtered to %@, %@";
+"Show all apps" = "Show all apps";

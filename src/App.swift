@@ -28,6 +28,7 @@ class App: NSApplication {
     private static let launchInventoryGraceInMs = 400
     private static var pendingShowSettingsWindow = false
     private static var delayedDisplayWork: DispatchWorkItem?
+    private static var delayedDisplayAwaitingLaunchInventory = false
 
     override init() {
         super.init()
@@ -68,6 +69,10 @@ class App: NSApplication {
         Logger.debug { "active:\(SwitcherSession.isActive)" }
         guard let session = SwitcherSession.current else { return false }
         session.repaints.cancel()
+        KeyboardEvents.clearPreShowFilterChord()
+        delayedDisplayWork?.cancel()
+        delayedDisplayWork = nil
+        delayedDisplayAwaitingLaunchInventory = false
         DismissalInput.begin()
         SwitcherSession.current = nil
         // The badge read only runs while a session is open, so once this one closes its quiet period has no
@@ -287,7 +292,28 @@ class App: NSApplication {
     }
 
     static func refreshFilteredGrid(_ session: SwitcherSession) {
-        if session.gridIsPresented { refreshUi(true, reconcileSelection: false) }
+        guard session.gridIsPresented else { return }
+        refreshUi(true, reconcileSelection: false)
+        WindowThumbnails.fetchPreviewFrames()
+        let displayedWindows = Windows.list.filter { Windows.shouldDisplay($0) }
+        if !Preferences.captureWindowsInBackground {
+            WindowThumbnails.refreshAsync(displayedWindows, .refreshOnlyThumbnailsAfterShowUi, prioritizedIds: TilesView.windowIdsInViewport())
+        } else {
+            let uncaptured = displayedWindows.filter { $0.thumbnail == nil }
+            if !uncaptured.isEmpty {
+                WindowThumbnails.refreshAsync(uncaptured, .refreshOnlyThumbnailsAfterShowUi, prioritizedIds: TilesView.windowIdsInViewport())
+            }
+        }
+    }
+
+    /// When the user invokes the app filter during the normal display delay, reveal the already-filtered
+    /// panel immediately instead of waiting out the remaining delay. Cold-start launch inventory grace is kept.
+    static func revealDelayedPanelIfPending(for session: SwitcherSession) {
+        guard SwitcherSession.current === session, !session.gridIsPresented,
+              !delayedDisplayAwaitingLaunchInventory, let work = delayedDisplayWork else { return }
+        work.cancel()
+        delayedDisplayWork = nil
+        buildUiAndShowPanel(true)
     }
 
     private static func refreshUi(_ preserveScrollPosition: Bool = false, reconcileSelection: Bool = true) {
@@ -331,6 +357,8 @@ class App: NSApplication {
         if session.isFirstSummon || shortcutIndex != session.shortcutIndex {
             delayedDisplayWork?.cancel()
             delayedDisplayWork = nil
+            delayedDisplayAwaitingLaunchInventory = false
+            KeyboardEvents.clearPreShowFilterChord()
             NSScreen.updatePreferred()
             let isLaunchSummon = isVeryFirstSummon
             if isVeryFirstSummon {
@@ -366,9 +394,12 @@ class App: NSApplication {
                 let work = DispatchWorkItem { [weak session] in
                     guard let session, SwitcherSession.current === session else { return }
                     delayedDisplayWork = nil
+                    delayedDisplayAwaitingLaunchInventory = false
                     buildUiAndShowPanel(true)
                 }
                 delayedDisplayWork = work
+                delayedDisplayAwaitingLaunchInventory = awaitingLaunchInventory
+                KeyboardEvents.armPreShowFilterChord(for: shortcutIndex)
                 // Keep the full startup discovery grace. Queue even an elapsed deadline so dismissal can cancel it.
                 let now = DispatchTime.now()
                 let start = awaitingLaunchInventory ? now : min(pressedAt ?? now, now)
@@ -401,6 +432,7 @@ class App: NSApplication {
         TilesPanel.shared.show()
         guard SwitcherSession.current === opening else { return }
         opening.gridIsPresented = true
+        KeyboardEvents.clearPreShowFilterChord()
         TilesView.requestTileResponder(opening.selectedTarget, opening)
         WindowThumbnails.previewSelectedIfNeeded()
         // enqueue the full-res Preview fetches BEFORE the thumbnail pass below, so the Preview sharpens first

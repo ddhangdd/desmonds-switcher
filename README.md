@@ -16,7 +16,22 @@ This is a personal build of [AltTab 11.11.0](https://github.com/lwouis/alt-tab-m
 
 ![Desmond’s Switcher filtered to Microsoft Edge windows after pressing Option+A](docs/switcher-app-filter.png)
 
-The filter clears each time the switcher closes or changes shortcuts. It respects your window exclusions and can expand a shortcut that normally shows one window per app. In search mode, **A** types a letter. Hold the shortcut modifier and press **A** to toggle the filter while searching.
+The filter clears each time the switcher closes or changes shortcuts. It respects your window exclusions and can expand a shortcut that normally shows one window per app.
+
+## Search windows
+
+You can filter open windows by typing any part of an **application name** or **window title**, with live match highlighting and relevance ranking:
+
+1. Hold **Option** and tap **Tab** to open the switcher.
+2. While still holding **Option**, tap **S** to open the search bar.
+3. **Release Option** and start typing — matching text is highlighted directly in each window title.
+4. Use the **arrow keys** to move between matches, press **Return** to switch, or press **Escape** to exit search.
+
+Search also composes seamlessly with **Filter by selected app**: narrow to a single app first (or press **Option + A** while searching — bare **A** types the letter `a`, while holding the shortcut modifier toggles the app filter):
+
+![Desmond’s Switcher combining live title search with the Microsoft Edge app filter](docs/switcher-search.png)
+
+To open directly in search mode every time without pressing **S**, set **Appearance → After keys are released → Search** (globally or per shortcut under **Controls**).
 
 The local build keeps the identifier `local.personal.AltTabLocal` so it can use your existing AltTab Local preferences. Quit the old copy before using Desmond’s Switcher. The login item follows the new app path when the existing start-at-login preference is enabled. macOS may require fresh approval for the rebuilt executable.
 

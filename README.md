@@ -1,85 +1,69 @@
 # Desmond’s Switcher
 
-This is a personal build of [AltTab 11.11.0](https://github.com/lwouis/alt-tab-macos/tree/v11.11.0). The local app is signed ad hoc for Apple silicon. It has separate preferences, starts with launch at login off, and receives no automatic updates. It does not activate an official Pro license.
+A personal macOS window switcher forked from [AltTab v11.11.0](https://github.com/lwouis/alt-tab-macos/tree/v11.11.0) (GPL-3.0) for Apple Silicon. Fully local and offline, with independent preferences (`local.personal.AltTabLocal`) and no updater, telemetry, or licensing services.
 
-## Filter by the highlighted app
+## Filter by selected app
 
-1. Hold **Option** and tap **Tab** to highlight a window, such as Microsoft Edge.
-2. Keep holding Option and tap **A**. The picker shows the eligible windows of the highlighted app with a count at the top. It uses macOS window ownership and needs no browser extension or access to individual browser tabs.
-3. Tap **Tab** or use the arrow keys to move within those windows. Release Option to switch with the default controls. Tap **A** again to restore the previous list, or press **Escape** to cancel.
+1. Hold **Option** + **Tab** to highlight any window (e.g. Microsoft Edge).
+2. Keep holding **Option** and press **A** to show only that app’s windows.
+3. Cycle with **Tab** or arrow keys, press **A** again to restore all apps, or release **Option** to switch.
 
-**Before (`Option` + `Tab`)** — all open windows with Microsoft Edge highlighted:
+**Before (`Option` + `Tab`)**
 
-![Desmond’s Switcher showing all open windows with Microsoft Edge highlighted](docs/switcher-all-windows.png)
+![All open windows with Microsoft Edge highlighted](docs/switcher-all-windows.png)
 
-**After (`Option` + `A`)** — filtered to Microsoft Edge windows with the active filter header and `A  Show all apps` hint:
+**After (`Option` + `A`)**
 
-![Desmond’s Switcher filtered to Microsoft Edge windows after pressing Option+A](docs/switcher-app-filter.png)
+![Filtered to Microsoft Edge windows with the active filter header](docs/switcher-app-filter.png)
 
-The filter clears each time the switcher closes or changes shortcuts. It respects your window exclusions and can expand a shortcut that normally shows one window per app.
+The filter resets automatically when the switcher closes, respects window exclusions, and temporarily expands one-window-per-app shortcuts.
 
-### Customize the filter shortcut
+### Customize the filter key
 
-The filter key defaults to **A**, but you can rebind it to **any key or shortcut you prefer** (or clear it completely) under **Settings → Controls → Shortcuts when active… → Filter by selected app**. The switcher header hint updates automatically to reflect your chosen key:
+**A** is just the default — rebind it to any key or shortcut (or clear it) under **Settings → Controls → Shortcuts when active… → Filter by selected app**. The header hint updates automatically.
 
-![Settings → Controls → Shortcuts when active with the Filter by selected app shortcut highlighted](docs/settings-filter-shortcut.png)
+![Settings → Controls → Shortcuts when active highlighting Filter by selected app](docs/settings-filter-shortcut.png)
 
 ## Search windows
 
-You can filter open windows by typing any part of an **application name** or **window title**, with live match highlighting and relevance ranking:
+1. Hold **Option** + **Tab**, then tap **S** while holding **Option**.
+2. Release **Option** and type part of any app name or window title.
+3. Navigate with arrow keys, press **Return** to switch, or press **Escape** to exit search.
 
-1. Hold **Option** and tap **Tab** to open the switcher.
-2. While still holding **Option**, tap **S** to open the search bar.
-3. **Release Option** and start typing — matching text is highlighted directly in each window title.
-4. Use the **arrow keys** to move between matches, press **Return** to switch, or press **Escape** to exit search.
+Search works together with the app filter — while typing, bare **A** inserts `a`, and **Option + A** toggles the app filter without leaving search.
 
-Search also composes seamlessly with **Filter by selected app**: narrow to a single app first (or press **Option + A** while searching — bare **A** types the letter `a`, while holding the shortcut modifier toggles the app filter):
+![Live window search combined with the Microsoft Edge app filter](docs/switcher-search.png)
 
-![Desmond’s Switcher combining live title search with the Microsoft Edge app filter](docs/switcher-search.png)
+## Quick settings
 
-To open directly in search mode every time without pressing **S**, set **Appearance → After keys are released → Search** (globally or per shortcut under **Controls**).
-
-The local build keeps the identifier `local.personal.AltTabLocal` so it can use your existing AltTab Local preferences. Quit the old copy before using Desmond’s Switcher. The login item follows the new app path when the existing start-at-login preference is enabled. macOS may require fresh approval for the rebuilt executable.
-
-## First launch
-
-1. Quit the regular AltTab using its menu bar icon. Leave it installed.
-2. Open **Desmond’s Switcher.app** from Finder. If you want to keep it somewhere else, move it there before granting permissions.
-3. Follow the app's permission prompts. Accessibility lets it focus windows. Screen Recording lets it display window pictures and previews. You can skip Screen Recording to use icons or titles without previews. macOS lists the local build separately.
-4. Press **Option–Tab** to bring up the switcher. Hold Option and press **S** to start searching. Release Option and type part of a title or app name. Press Return to switch.
-
-The local copy checks whether the official app is already open and exits after showing a message if so. To switch back, quit Desmond’s Switcher and open the original AltTab. Avoid enabling both copies at login.
-
-## Settings
-
-| What you want | Where to find it |
+| Goal | Location |
 | --- | --- |
-| Switch between thumbnails, app icons and a compact list | Appearance → Thumbnails, App Icons or Titles |
-| Fit thumbnails to the number of windows | Appearance → Size → Auto |
-| Open in search mode every time | Appearance → After keys are released → Search |
-| Change or clear the app filter key | Controls → Shortcuts when active → Filter by selected app |
-| Change the search key | Controls → Shortcuts when active → Search |
-| Make a shortcut with its own filters and appearance | Controls → +, then set the trigger and choose Filtering or Appearance |
-| Keep the pointer in place | Controls → Additional controls → Cursor follows focus → Never |
+| Switch layout (Thumbnails / App Icons / Titles) | Appearance |
+| Adaptive thumbnail sizing | Appearance → Size → **Auto** *(default)* |
+| Always open in search mode | Appearance → After keys are released → **Search** |
+| Change the app filter or search key | Controls → Shortcuts when active… |
+| Add custom shortcuts (up to 9) | Controls → **+** |
+| Cursor follows focus | Controls → Additional controls → **Never** *(default)* |
 
-Auto and Never are the initial settings. The first two shortcuts cover all apps and the current app. Up to nine keyboard shortcuts can be configured. Your regular AltTab settings are independent.
+## Build & test
 
-## Build from this folder
-
-On an Apple silicon Mac with Apple's Command Line Tools and Python 3, run the following in Terminal from the extracted source directory. The build was tested with Swift 6.4.2 and the macOS 27 SDK. A recent SDK is needed for the macOS 26 AppKit declarations.
+Requires Apple Silicon, Apple Command Line Tools (tested with Swift 6.4.2 / macOS 27 SDK), and Python 3 — no full Xcode needed.
 
 ```sh
-python3 build.py --test
+python3 build.py --test          # Optimized build + 56 offscreen self-tests
+python3 build.py --quick --test  # Faster unoptimized dev build
 ```
 
-The script compiles the vendored ShortcutRecorder code and the app, packages the resources, applies a local signature and verifies it. The result is `build/Desmond’s Switcher.app`. Move a previous build out of that folder before rebuilding. A different signature may require granting macOS permissions again. No developer account, download or activation is part of this build.
+Output is written to `build/Desmond’s Switcher.app` (move any previous build out of `build/` first). If a `Desmond Local Code Signing` certificate is in your Keychain, `build.py` signs with it automatically so macOS Accessibility and Screen Recording permissions persist across rebuilds; otherwise it signs ad hoc (override via `--sign "<identity>"` or `DESMOND_SIGN_IDENTITY`).
 
-For a fast unoptimized build, add `--quick`. If a valid `Desmond Local Code Signing` certificate is present in your Keychain, `build.py` uses it automatically so macOS privacy permissions survive rebuilds; otherwise it falls back to ad hoc signing (override with `--sign "<identity>"`, `--sign -`, or `DESMOND_SIGN_IDENTITY`). To repeat the checks against a finished app, run the following from the source directory.
+To re-run tests against an installed build:
 
 ```sh
-"build/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher" --self-test
+"/Applications/Desmond’s Switcher.app/Contents/MacOS/Desmond’s Switcher" --self-test
 ```
 
-The tests use process-local sample settings. They instantiate the switcher, permissions and settings panels offscreen and check app filtering, navigation, grouping, search, shortcut bindings and sizing using sample windows. They do not register global shortcuts, focus real windows or capture the screen. The full upstream Xcode test suite was unavailable on the build machine.
+> **Note:** Quit the official AltTab before launching Desmond’s Switcher (it checks at startup and won't conflict with your original AltTab settings).
 
-See [local changes and credits](resources/Local-build.md) and [GNU GPL v3](LICENCE.md).
+## License & credits
+
+Distributed under [GNU GPL v3](LICENCE.md). Based on [AltTab](https://github.com/lwouis/alt-tab-macos) by Louis Pontoise and contributors — see [local changes](resources/Local-build.md), [contributors](resources/contributors.md), and [acknowledgments](resources/acknowledgments.md).

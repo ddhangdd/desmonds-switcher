@@ -1,0 +1,7 @@
+# Desmond’s Switcher
+
+Independent personal build for Apple silicon, modified 14 December 2026. Based on AltTab 11.11.0 by Louis Pontoise and contributors, from https://github.com/lwouis/alt-tab-macos/tree/v11.11.0 at 9daadcac5eab7fd606a128a15cc8fd47be834678. This build is separate from the official release and uses its own preferences. The original contributors are listed in contributors.md.
+
+The local edition uses the open-source switcher, search, adaptive layouts, shortcuts and settings directly. Its own release target omits the storefront, license service, automated updater, feedback and crash reporting integrations. Desmond’s Switcher adds a temporary filter for the highlighted app, a configurable shortcut, a switcher header, a launch conflict check, standalone build, independent default preferences and offscreen tests. The local target builds with the command-line SDK and uses ScreenCaptureKit on macOS 14 and later.
+
+AltTab is available under GNU GPL version 3. See LICENCE.md for the terms and warranty disclaimer. The full local source and build script accompany this copy. ShortcutRecorder is by the ShortcutRecorder contributors under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Its upstream revision is listed in vendor/ShortcutRecorder/UPSTREAM. This build loads the original PNG and JSON resources directly and corrects a bounds assertion and an array declaration. See acknowledgments.md for project links.

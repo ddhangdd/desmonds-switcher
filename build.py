@@ -5,11 +5,25 @@ from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
 import argparse, os, plistlib, shutil, subprocess, sys
 
+default_local_cert = 'Desmond Local Code Signing'
+
+def detect_signing_identity():
+    env_identity = os.environ.get('DESMOND_SIGN_IDENTITY')
+    if env_identity:
+        return env_identity
+    try:
+        out = subprocess.check_output(['security', 'find-identity', '-v', '-p', 'codesigning'], text=True)
+        if f'"{default_local_cert}"' in out:
+            return default_local_cert
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return '-'
+
 parser = argparse.ArgumentParser(description='Build Desmond’s Switcher with Apple Command Line Tools.')
 parser.add_argument('--quick', action='store_true', help='Unoptimized fast development build (-Onone)')
 parser.add_argument('--test', action='store_true', help='Run --self-test against the built binary')
-parser.add_argument('--sign', default=os.environ.get('DESMOND_SIGN_IDENTITY', '-'),
-                    help='Code-signing identity name or SHA-1 (defaults to DESMOND_SIGN_IDENTITY or "-" for ad hoc)')
+parser.add_argument('--sign', default=None,
+                    help='Code-signing identity name, SHA-1, or "-" for ad hoc (defaults to DESMOND_SIGN_IDENTITY, local cert if present, else "-")')
 args = parser.parse_args()
 
 os.chdir(Path(__file__).resolve().parent)
@@ -21,7 +35,7 @@ sr = Path('vendor/ShortcutRecorder/Sources/ShortcutRecorder')
 sdk = Path(subprocess.check_output(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], text=True).strip())
 private_frameworks = sdk/'System/Library/PrivateFrameworks'
 quick = args.quick
-sign_identity = args.sign or '-'
+sign_identity = args.sign if args.sign is not None else detect_signing_identity()
 dest = Path('build')/(name+'.app')
 if dest.exists():
     raise SystemExit('Move the previous build out of build/ before rebuilding.')

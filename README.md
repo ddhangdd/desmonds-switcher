@@ -8,6 +8,14 @@ This is a personal build of [AltTab 11.11.0](https://github.com/lwouis/alt-tab-m
 2. Keep holding Option and tap **A**. The picker shows the eligible windows of the highlighted app with a count at the top. It uses macOS window ownership and needs no browser extension or access to individual browser tabs.
 3. Tap **Tab** or use the arrow keys to move within those windows. Release Option to switch with the default controls. Tap **A** again to restore the previous list, or press **Escape** to cancel.
 
+**Before (`Option` + `Tab`)** — all open windows with Microsoft Edge highlighted:
+
+![Desmond’s Switcher showing all open windows with Microsoft Edge highlighted](docs/switcher-all-windows.png)
+
+**After (`Option` + `A`)** — filtered to Microsoft Edge windows with the active filter header and `A  Show all apps` hint:
+
+![Desmond’s Switcher filtered to Microsoft Edge windows after pressing Option+A](docs/switcher-app-filter.png)
+
 The filter clears each time the switcher closes or changes shortcuts. It respects your window exclusions and can expand a shortcut that normally shows one window per app. In search mode, **A** types a letter. Hold the shortcut modifier and press **A** to toggle the filter while searching.
 
 The local build keeps the identifier `local.personal.AltTabLocal` so it can use your existing AltTab Local preferences. Quit the old copy before using Desmond’s Switcher. The login item follows the new app path when the existing start-at-login preference is enabled. macOS may require fresh approval for the rebuilt executable.
